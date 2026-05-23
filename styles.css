@@ -57,3 +57,50 @@ body {
 
 .card-title { font-weight: 600; font-size: 14px; }
 .card-meta { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+/* --- Estados de tarjeta --- */
+.card.selected {
+  border: 2px solid var(--accent);
+  background: var(--accent-soft);
+}
+
+.card.lleno {
+  border-style: dashed;
+  background: #f7f7f7;
+  color: #9ca3af;
+  cursor: not-allowed;
+}
+
+.badge-lleno {
+  background: var(--lleno);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 4px;
+  vertical-align: middle;
+}
+
+.day-header {
+  background: var(--accent);
+  color: #fff;
+  border-radius: 8px;
+  padding: 8px 0;
+}
+
+.empty { color: var(--muted); font-size: 16px; }
+
+/* La etiqueta de franja dentro de cada celda solo se usa en movil */
+.slot-franja { display: none; }
+
+/* --- Movil: se abandona la rejilla y se apila por dia --- */
+@media (max-width: 720px) {
+  .grid { display: block; }            /* el orden DOM (dia-mayor) toma el control */
+  .corner, .franja-label { display: none; }
+  .slot-franja { display: block; }     /* mostramos la franja dentro de cada celda */
+  .day-header {
+    margin: 18px 0 8px;
+    padding: 10px;
+  }
+  .slot { margin-bottom: 12px; }
+}
