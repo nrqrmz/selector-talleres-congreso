@@ -1,0 +1,9 @@
+{
+  "name": "selector-talleres-congreso",
+  "version": "1.0.0",
+  "description": "App estatica para seleccionar talleres de un congreso",
+  "private": true,
+  "scripts": {
+    "test": "node --test test/"
+  }
+}
