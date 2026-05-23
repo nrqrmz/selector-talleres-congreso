@@ -1,5 +1,5 @@
 // logic.js — funciones puras, sin DOM ni window.
-function groupWorkshops(workshops) {
+function groupWorkshops(workshops = []) {
   const diasSet = new Set();
   const franjasSet = new Set();
   const cells = {};

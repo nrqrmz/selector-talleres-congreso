@@ -15,3 +15,7 @@ test('agrupa por dia y franja, con dias y franjas ordenados', () => {
   assert.deepStrictEqual(g.cells['2026-06-15|09:00-10:30'].map((w) => w.id), ['b', 'c']);
   assert.deepStrictEqual(g.cells['2026-06-16|11:00-12:30'].map((w) => w.id), ['a']);
 });
+
+test('devuelve estructura vacia para lista vacia', () => {
+  assert.deepStrictEqual(groupWorkshops([]), { dias: [], franjas: [], cells: {} });
+});
