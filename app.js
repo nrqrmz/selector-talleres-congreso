@@ -93,6 +93,7 @@ function buildGrid(grouped, state) {
 
 function init() {
   const container = document.getElementById('grid-container');
+  if (!container) return;
   if (typeof WORKSHOPS === 'undefined' || !Array.isArray(WORKSHOPS) || WORKSHOPS.length === 0) {
     container.innerHTML = '<p class="empty">No hay talleres disponibles.</p>';
     return;
