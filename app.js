@@ -110,6 +110,15 @@ function init() {
   }
 
   render();
+
+  container.addEventListener('click', (e) => {
+    const card = e.target.closest('.card');
+    if (!card || card.classList.contains('lleno')) return;
+    const { id, dia, franja } = card.dataset;
+    state = applySelection(state, dia, franja, id);
+    saveState(storage, state);
+    render();
+  });
 }
 
 document.addEventListener('DOMContentLoaded', init);
