@@ -44,7 +44,14 @@ function saveState(storage, state) {
     /* storage lleno o no disponible: se ignora */
   }
 }
-function pruneState() {}
+function pruneState(state, workshops) {
+  const valid = {};
+  const known = new Set(workshops.map((w) => `${w.dia}|${w.franja}|${w.id}`));
+  for (const key of Object.keys(state)) {
+    if (known.has(`${key}|${state[key]}`)) valid[key] = state[key];
+  }
+  return valid;
+}
 function applySelection() {}
 
 if (typeof module !== 'undefined' && module.exports) {
