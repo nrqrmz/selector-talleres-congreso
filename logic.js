@@ -15,7 +15,12 @@ function groupWorkshops(workshops = []) {
     cells,
   };
 }
-function formatDia() {}
+function formatDia(iso) {
+  const [y, m, d] = iso.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  const dias = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+  return `${dias[dt.getUTCDay()]} ${d}`;
+}
 function loadState() {}
 function saveState() {}
 function pruneState() {}
