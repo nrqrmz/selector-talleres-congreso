@@ -4,9 +4,9 @@
 
 **Goal:** App estática (HTML+CSS+vanilla JS) donde un asistente elige máx. 1 taller por franja/día en una rejilla calendario de 3 días, con persistencia en localStorage.
 
-**Architecture:** Lógica pura (agrupación, selección, persistencia, formato de fecha) aislada en `logic.js` y probada con el runner integrado de Node (`node --test`, sin dependencias). El renderizado del DOM y el cableado de eventos viven en `app.js` y se verifican manualmente en el navegador (no añadimos jsdom para respetar "cero dependencias en runtime"). Los datos viven en `data.js` como `const WORKSHOPS`. Sin paso de build: la app se abre con doble clic en `index.html` (`file://`).
+**Architecture:** Lógica pura (agrupación, selección, persistencia, formato de fecha) aislada en `logic.js` y probada con el runner integrado de Node (`node --test`, sin dependencias). El renderizado del DOM y el cableado de eventos viven en `app.js` y se verifican **end-to-end con el MCP de Playwright** conduciendo el navegador (no añadimos jsdom ni `@playwright/test`: la verificación e2e se hace con el MCP en tiempo de ejecución, dejando el repo sin dependencias ni binarios). Los datos viven en `data.js` como `const WORKSHOPS`. Sin paso de build: la app se abre con doble clic en `index.html` (`file://`).
 
-**Tech Stack:** HTML5, CSS3 (CSS Grid + media query), JavaScript vanilla (ES2020). Tests con `node:test` + `node:assert` (solo en desarrollo, sin instalar nada).
+**Tech Stack:** HTML5, CSS3 (CSS Grid + media query), JavaScript vanilla (ES2020). Tests unitarios con `node:test` + `node:assert` (sin instalar nada). Verificación e2e con el MCP de Playwright (herramienta de desarrollo, no entra al repo).
 
 ---
 
@@ -38,6 +38,27 @@ if (typeof module !== 'undefined' && module.exports) {
 }
 ```
 En el navegador `module` no existe, así que la guarda se salta y las funciones quedan como globales. En Node, `require('../logic.js')` devuelve el objeto exportado.
+
+---
+
+## Convención de verificación e2e (MCP de Playwright)
+
+Las tasks de UI (7–10) y la verificación final se comprueban conduciendo el navegador con el **MCP de Playwright** ya disponible. No se instala `@playwright/test` ni se añaden archivos al repo: son comprobaciones en tiempo de ejecución.
+
+**URL de la app** (vía `file://`, ajusta la ruta absoluta si el repo se movió):
+```
+file:///home/enrique/code/lewagon/workshops/tmp/cc26052301/index.html
+```
+
+**Tools del MCP que se usan:**
+- `browser_navigate` → abrir la URL (y recargar: volver a navegar a la misma URL).
+- `browser_evaluate` → ejecutar JS en la página para **aserciones deterministas** (contar nodos, leer clases, leer `localStorage`, leer estilos computados). Es la vía principal de comprobación.
+- `browser_click` no es imprescindible: para clics deterministas usamos `browser_evaluate` con `document.querySelector('[data-id="..."]').click()`.
+- `browser_resize` → simular escritorio (p. ej. 1200×800) y móvil (p. ej. 390×800).
+- `browser_take_screenshot` → captura opcional para revisión visual.
+- `browser_console_messages` → comprobar que no hay errores en consola.
+
+**Patrón de aserción**: cada `browser_evaluate` devuelve un valor (booleano u objeto); el ejecutor confirma que coincide con lo esperado antes de marcar el paso. Si no coincide, es un fallo: arreglar antes de continuar. Antes de pruebas de selección, limpiar estado con `browser_evaluate` → `localStorage.clear()` y recargar.
 
 ---
 
@@ -585,10 +606,16 @@ body {
 .card-meta { font-size: 12px; color: var(--muted); margin-top: 4px; }
 ```
 
-- [ ] **Step 3: Verificación manual en el navegador**
+- [ ] **Step 3: Verificación e2e (MCP de Playwright)**
 
-Run: abre `index.html` con doble clic (o `file://`).
-Expected: se ve el encabezado "Elige tus talleres". El `<main>` está vacío todavía (no hay `app.js`). No hay errores en la consola salvo, como mucho, que `app.js` no existe (lo creamos en la Task 8). Confirma que `data.js` y `logic.js` cargan sin error en la pestaña Console.
+`browser_navigate` a la URL de la app. Luego `browser_evaluate`:
+```js
+() => ({
+  titulo: document.querySelector('.topbar h1')?.textContent,
+  mainVacio: document.getElementById('grid-container').children.length === 0,
+})
+```
+Expected: `{ titulo: 'Elige tus talleres', mainVacio: true }`. El `<main>` está vacío porque `app.js` aún no existe (lo creamos en la Task 8); en `browser_console_messages` puede aparecer un error de carga de `app.js` (esperado en esta task), pero `data.js` y `logic.js` deben cargar sin error.
 
 - [ ] **Step 4: Commit**
 
@@ -725,20 +752,26 @@ function init() {
 document.addEventListener('DOMContentLoaded', init);
 ```
 
-- [ ] **Step 2: Verificación manual del render**
+- [ ] **Step 2: Verificación e2e del render (MCP de Playwright)**
 
-Run: recarga `index.html` en el navegador.
-Expected:
-- Se ve una rejilla con 3 cabeceras de día ("Lun 15", "Mar 16", "Mié 17") en la fila superior.
-- A la izquierda, las etiquetas de franja ("09:00-10:30", "11:00-12:30").
-- Cada celda muestra sus talleres (título + ponente · sala · plazas).
-- Los talleres `lleno` muestran el texto "LLENO".
-- Sin errores en consola.
+`browser_navigate` a la URL. Luego `browser_evaluate`:
+```js
+() => ({
+  dayHeaders: [...document.querySelectorAll('.day-header')].map((e) => e.textContent),
+  franjaLabels: [...document.querySelectorAll('.franja-label')].map((e) => e.textContent),
+  cards: document.querySelectorAll('.card').length,
+  llenos: document.querySelectorAll('.card.lleno .badge-lleno').length,
+})
+```
+Expected: `dayHeaders` = `['Lun 15','Mar 16','Mié 17']`, `franjaLabels` = `['09:00-10:30','11:00-12:30']`, `cards` = `12`, `llenos` = `2`. Comprueba con `browser_console_messages` que no hay errores. Opcional: `browser_take_screenshot` para revisión visual.
 
-- [ ] **Step 3: Verificación manual del estado vacío**
+- [ ] **Step 3: Verificación e2e del estado vacío (MCP de Playwright)**
 
-Run: en `data.js` cambia temporalmente a `const WORKSHOPS = [];`, recarga, y luego revierte.
-Expected: se ve "No hay talleres disponibles." en lugar de la rejilla. Tras revertir, vuelve la rejilla.
+En `data.js` cambia temporalmente a `const WORKSHOPS = [];`. `browser_navigate` a la URL y `browser_evaluate`:
+```js
+() => document.querySelector('#grid-container .empty')?.textContent
+```
+Expected: `'No hay talleres disponibles.'`. Después **revierte** `data.js` a los datos completos, vuelve a navegar y confirma con el `browser_evaluate` del Step 2 que la rejilla reaparece (`cards` = `12`).
 
 - [ ] **Step 4: Commit**
 
@@ -792,20 +825,55 @@ Dentro de `init`, justo después de `render();` (la última línea antes del cie
 }
 ```
 
-- [ ] **Step 2: Verificación manual de la selección**
+- [ ] **Step 2: Verificación e2e de la selección (MCP de Playwright)**
 
-Run: recarga `index.html`.
-Expected:
-- Clic en un taller no lleno → aparece "✓" en su título (queda marcado).
-- Clic en otro taller de la **misma celda** → el anterior se desmarca y se marca el nuevo (máx. 1 por celda).
-- Clic de nuevo en el ya marcado → se desmarca.
-- Clic en un taller "LLENO" → no pasa nada.
-- Puedes marcar un taller en cada día/franja de forma independiente.
+`browser_navigate` a la URL. Limpia estado: `browser_evaluate` → `() => { localStorage.clear(); return true; }` y vuelve a `browser_navigate`. Luego ejecuta y comprueba cada `browser_evaluate`:
 
-- [ ] **Step 3: Verificación manual de la persistencia**
+```js
+// a) Seleccionar un taller no lleno (landing-cc)
+() => { document.querySelector('[data-id="landing-cc"]').click();
+        return document.querySelector('[data-id="landing-cc"]').classList.contains('selected'); }
+// Expected: true
+```
+```js
+// b) Seleccionar otro de la MISMA celda (intro-python) -> el anterior se desmarca
+() => { document.querySelector('[data-id="intro-python"]').click();
+        return { landing: document.querySelector('[data-id="landing-cc"]').classList.contains('selected'),
+                 intro: document.querySelector('[data-id="intro-python"]').classList.contains('selected') }; }
+// Expected: { landing: false, intro: true }
+```
+```js
+// c) Clic de nuevo en el ya marcado -> se desmarca (celda vacia)
+() => { document.querySelector('[data-id="intro-python"]').click();
+        return document.querySelector('[data-id="intro-python"]').classList.contains('selected'); }
+// Expected: false
+```
+```js
+// d) Clic en un taller LLENO (git-github) -> no se selecciona
+() => { document.querySelector('[data-id="git-github"]').click();
+        return document.querySelector('[data-id="git-github"]').classList.contains('selected'); }
+// Expected: false
+```
 
-Run: marca un par de talleres y **recarga** la página.
-Expected: las selecciones siguen marcadas tras recargar (persisten en localStorage).
+- [ ] **Step 3: Verificación e2e de la persistencia (MCP de Playwright)**
+
+`browser_evaluate` para limpiar y seleccionar, luego recargar y comprobar:
+```js
+// 1) limpiar + seleccionar landing-cc
+() => { localStorage.clear(); return true; }
+```
+Tras `browser_navigate` (recarga), selecciona y vuelve a navegar:
+```js
+() => { document.querySelector('[data-id="landing-cc"]').click(); return true; }
+```
+`browser_navigate` (recarga) y comprueba:
+```js
+() => ({
+  marcado: document.querySelector('[data-id="landing-cc"]').classList.contains('selected'),
+  storage: JSON.parse(localStorage.getItem('congreso-seleccion') || '{}'),
+})
+```
+Expected: `marcado` = `true` y `storage` = `{ "2026-06-15|09:00-10:30": "landing-cc" }` (la selección persiste tras recargar).
 
 - [ ] **Step 4: Commit**
 
@@ -874,22 +942,39 @@ Estilos de seleccionado/lleno con la paleta coral y la media query que apila por
 }
 ```
 
-- [ ] **Step 2: Verificación manual en escritorio**
+- [ ] **Step 2: Verificación e2e en escritorio (MCP de Playwright)**
 
-Run: recarga `index.html` en ventana ancha.
-Expected:
-- Cabeceras de día con fondo coral y texto blanco.
-- Taller seleccionado con borde coral + fondo melocotón claro.
-- Taller lleno atenuado, borde discontinuo, badge "LLENO" rojo.
-- Las filas de franjas alinean entre columnas de días.
+`browser_resize` a 1200×800 y `browser_navigate` a la URL. Comprueba estilos computados con `browser_evaluate`:
+```js
+() => {
+  const cs = (sel) => getComputedStyle(document.querySelector(sel));
+  document.querySelector('[data-id="ia-gen"]').click(); // marcar uno para ver el estado selected
+  return {
+    gridDisplay: cs('.grid').display,                              // 'grid'
+    franjaLabelVisible: cs('.franja-label').display !== 'none',    // true
+    slotFranjaOculta: cs('.slot-franja').display === 'none',       // true
+    dayHeaderBg: cs('.day-header').backgroundColor,                // rgb(234, 88, 12)
+    selectedBorder: cs('.card.selected').borderTopWidth,           // '2px'
+  };
+}
+```
+Expected: `gridDisplay: 'grid'`, `franjaLabelVisible: true`, `slotFranjaOculta: true`, `dayHeaderBg: 'rgb(234, 88, 12)'`, `selectedBorder: '2px'`. Opcional: `browser_take_screenshot` para confirmar visualmente el coral y el badge "LLENO".
 
-- [ ] **Step 3: Verificación manual en móvil**
+- [ ] **Step 3: Verificación e2e en móvil (MCP de Playwright)**
 
-Run: abre las DevTools, activa el modo dispositivo (o estrecha la ventana a <720px).
-Expected:
-- La rejilla se apila: primero "Lun 15" con sus talleres (cada celda muestra su franja "09:00-10:30", "11:00-12:30"), luego "Mar 16", luego "Mié 17".
-- Ya no se ve la columna izquierda de franjas (se usa la etiqueta dentro de cada celda).
-- La selección y el estado lleno se ven igual de claros.
+`browser_resize` a 390×800 y `browser_navigate` (recarga). `browser_evaluate`:
+```js
+() => {
+  const cs = (sel) => getComputedStyle(document.querySelector(sel));
+  return {
+    gridDisplay: cs('.grid').display,                          // 'block' (se apila por dia)
+    franjaLabelOculta: cs('.franja-label').display === 'none', // true
+    slotFranjaVisible: cs('.slot-franja').display !== 'none',  // true
+    cornerOculto: cs('.corner').display === 'none',            // true
+  };
+}
+```
+Expected: `gridDisplay: 'block'`, `franjaLabelOculta: true`, `slotFranjaVisible: true`, `cornerOculto: true`. Opcional: `browser_take_screenshot` para confirmar el apilado por día (Lun 15 → Mar 16 → Mié 17).
 
 - [ ] **Step 4: Ejecutar la suite completa de tests (regresión)**
 
@@ -905,12 +990,14 @@ git commit -m "$(printf 'feat: paleta coral, estados visuales y layout responsiv
 
 ---
 
-## Verificación final (manual, end-to-end)
+## Verificación final (e2e con MCP de Playwright)
 
-- [ ] Abrir `index.html` con doble clic (sin servidor). La rejilla se ve correctamente.
-- [ ] Seleccionar 1 taller por franja en los 3 días; verificar que dentro de una celda solo queda 1 marcado.
-- [ ] Recargar: las selecciones persisten.
-- [ ] Un taller "LLENO" no se puede seleccionar.
-- [ ] Reducir el ancho a <720px: el contenido se apila por día.
-- [ ] `node --test test/`: toda la suite en verde.
+Recorrido completo conduciendo el navegador con el MCP (ver "Convención de verificación e2e"). Limpia estado al inicio: `browser_evaluate` → `localStorage.clear()` + recarga.
+
+- [ ] `browser_navigate` a la URL (sin servidor, `file://`); `browser_evaluate` confirma `.card` = 12 y 3 `.day-header`.
+- [ ] Seleccionar 1 taller por franja en los 3 días (clic por `data-id`); `browser_evaluate` confirma que cada celda `dia|franja` tiene como máximo 1 `.card.selected`.
+- [ ] `browser_navigate` (recarga); las selecciones persisten (`localStorage` y clases `selected` intactas).
+- [ ] Clic en un taller `LLENO` (p. ej. `git-github`) no añade `selected`.
+- [ ] `browser_resize` a 390×800: `getComputedStyle('.grid').display` = `'block'` (apilado por día).
+- [ ] `node --test test/`: toda la suite unitaria en verde.
 - [ ] Reemplazar `data.js` por los datos reales del congreso cuando estén disponibles.
