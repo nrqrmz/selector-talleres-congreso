@@ -52,7 +52,16 @@ function pruneState(state, workshops) {
   }
   return valid;
 }
-function applySelection() {}
+function applySelection(state, dia, franja, id) {
+  const key = `${dia}|${franja}`;
+  const next = { ...state };
+  if (next[key] === id) {
+    delete next[key];
+  } else {
+    next[key] = id;
+  }
+  return next;
+}
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = { groupWorkshops, formatDia, loadState, saveState, pruneState, applySelection };
