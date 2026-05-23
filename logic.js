@@ -21,8 +21,29 @@ function formatDia(iso) {
   const dias = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
   return `${dias[dt.getUTCDay()]} ${d}`;
 }
-function loadState() {}
-function saveState() {}
+
+const STORAGE_KEY = 'congreso-seleccion';
+
+function loadState(storage) {
+  if (!storage) return {};
+  try {
+    const raw = storage.getItem(STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function saveState(storage, state) {
+  if (!storage) return;
+  try {
+    storage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch (e) {
+    /* storage lleno o no disponible: se ignora */
+  }
+}
 function pruneState() {}
 function applySelection() {}
 
